@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "Si usas este cuaderno, cítalo con los metadatos siguientes."
+title: "Calor acumulado (DHW) en arrecifes del Pacífico Tropical Oriental, 1982–2026: actualización de la Figura 3a de Romero-Torres et al. (2020) con OISST v2.1 en la nube (ARCO)"
+type: software
+authors:
+  - family-names: "Romero-Torres"
+    given-names: "Mauricio"
+    orcid: "https://orcid.org/0000-0003-3282-0372"
+    affiliation: "Unidad Nacional para la Gestión del Riesgo de Desastres (UNGRD)"
+repository-code: "https://github.com/mromerot/cuaderno-resiliencia-arrecifes-etp"
+license: Apache-2.0
+keywords:
+  - cuaderno reproducible
+  - grados-semana de calentamiento
+  - arrecifes coralinos
+  - Pacífico Tropical Oriental
+  - OISST
+  - ARCO
+references:
+  - type: article
+    title: "Coral reef resilience to thermal stress in the Eastern Tropical Pacific"
+    authors:
+      - family-names: "Romero-Torres"
+        given-names: "Mauricio"
+    journal: "Global Change Biology"
+    year: 2020
+    doi: "10.1111/gcb.15126"

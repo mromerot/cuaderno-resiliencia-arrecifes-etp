@@ -1,0 +1,81 @@
+# Documentación: https://mystmd.org/guide/frontmatter
+version: 1
+project:
+  title: Calor acumulado (DHW) en arrecifes del Pacífico Tropical Oriental, 1982–2026
+  subtitle: Actualización de la Figura 3a de Romero-Torres et al. (2020) con OISST v2.1 en la nube (ARCO)
+  description: Recalcula los grados-semana de calentamiento (DHW) de arrecifes del Pacífico Tropical Oriental leyendo OISST v2.1 desde un repositorio Icechunk en la nube, sin descargar archivos.
+  authors:
+    - id: mromero
+      name: Mauricio Romero-Torres
+      orcid: 0000-0003-3282-0372
+      # corresponding: true   # requiere email; pendiente de decidir qué correo institucional publicar
+      roles:
+        - Conceptualization
+        - Investigation
+        - Software
+        - Visualization
+      affiliations:
+        - ungrd
+  affiliations:
+    - id: ungrd
+      name: Unidad Nacional para la Gestión del Riesgo de Desastres (UNGRD)
+      department: Subdirección para el Conocimiento del Riesgo
+      country: Colombia
+  github: https://github.com/mromerot/cuaderno-resiliencia-arrecifes-etp
+  # binder: https://mybinder.org/v2/gh/mromerot/cuaderno-resiliencia-arrecifes-etp/HEAD   # sin probar
+  open_access: true
+  license:
+    content: CC-BY-4.0
+    code: Apache-2.0
+  subject: Cuaderno reproducible
+  keywords:
+    - Cuaderno reproducible
+    - Estrés térmico
+    - Grados-semana de calentamiento
+    - Arrecifes coralinos
+    - Pacífico Tropical Oriental
+    - ENOS
+    - ARCO
+  # Cuando registres el repositorio en Zenodo, agrega aquí tu DOI:
+  # doi: 10.5281/zenodo.XXXXXXX
+  date: 2026-11-21
+  requirements:
+    - environment.yml
+  resources:
+    - README.md
+  banner: ./images/banner.png
+  downloads:
+    - id: article-pdf
+      title: Generar PDF
+  options:
+    draft: false
+  exports:
+    - format: meca
+      article: article.md
+      output: meca.zip
+    - format: jats
+      article: article.md
+      sub_articles:
+        - notebooks/01_dhw_oisst_arco.ipynb
+    - format: typst
+      article: article.md
+      output: article.pdf
+      template: ./_templates/plain-typst-article
+      titulo_breve: DHW en arrecifes del Pacífico Tropical Oriental
+      version: v0.1.0
+      colab: https://colab.research.google.com/github/mromerot/cuaderno-resiliencia-arrecifes-etp/blob/main/notebooks/01_dhw_oisst_arco.ipynb
+      id: article-pdf
+    - format: tex
+      article: article.md
+      output: tex.zip
+  jupyter: true
+site:
+  title: DHW en arrecifes del PTO, 1982–2026
+  options:
+    logo_text: DHW en arrecifes del PTO
+  nav:
+    - title: Convocatoria UNGRD
+      url: https://scr-ungrd.github.io/cuadernos-reproducibles/convocatoria-cuadernos/
+    - title: Guía de MyST
+      url: https://mystmd.org/guide
+  template: https://github.com/myst-templates/article-theme/archive/4acce1eba558b301c2aadca99a7804aa6e294e1e.zip

@@ -1,0 +1,21 @@
+name: cuaderno-dhw-etp
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+    # Versiones exactas con las que se ejecutó el cuaderno el 2026-11-21 (Python 3.12.13, macOS).
+    # jupyterlab y jupyterlab-myst son las de la plantilla (no se usaron para ejecutar).
+    - icechunk==2.3.1
+    - xarray==2026.9.0
+    - zarr==3.4.2
+    - dask==2026.8.0
+    - pandas==3.1.1
+    - numpy==2.5.5
+    - matplotlib==3.11.2
+    - imageio-ffmpeg==0.8.1
+    - certifi
+    - ipykernel
+    - jupyterlab==4.6.6
+    - jupyterlab-myst==2.7.0
