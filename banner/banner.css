@@ -1,0 +1,18 @@
+/* Banner de plancton detrás del título (cabecera del tema article-theme).
+   El iframe está en el cuerpo de article.md; aquí se saca del flujo y se coloca
+   sobre el fondo de la cabecera (que queda como respaldo en pantallas pequeñas). */
+@media (min-width: 768px) {
+  .banner-plancton {
+    position: absolute; top: 0; left: 0; width: 100%;
+    height: var(--alto-cabecera, 437px);
+    z-index: -5; margin: 0 !important; line-height: 0;
+  }
+  .banner-plancton .relative { padding-bottom: 0 !important; width: 100% !important; height: 100%; }
+  .banner-plancton iframe { border-radius: 0; }
+  /* que el puntero llegue al plancton fuera de la tarjeta del título */
+  .myst-article-header-content { pointer-events: none; }
+  .myst-article-header-content .myst-article-header-banner { pointer-events: auto; }
+}
+@media (max-width: 767px) {
+  .banner-plancton { display: none; }   /* en móvil queda la imagen fija banner.png */
+}

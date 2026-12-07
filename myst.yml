@@ -43,6 +43,8 @@ project:
     - environment.yml
   resources:
     - README.md
+  static_files:
+    - banner/plancton.html
   banner: ./images/banner.png
   downloads:
     - id: article-pdf
@@ -73,6 +75,7 @@ site:
   title: DHW en arrecifes del PTO, 1982–2026
   options:
     logo_text: DHW en arrecifes del PTO
+    style: ./banner/banner.css
   nav:
     - title: Convocatoria UNGRD
       url: https://scr-ungrd.github.io/cuadernos-reproducibles/convocatoria-cuadernos/

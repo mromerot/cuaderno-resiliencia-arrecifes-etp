@@ -28,6 +28,12 @@ acknowledgments: |
   Datos de temperatura: NOAA National Centers for Environmental Information (OISST v2.1) y NOAA Coral Reef Watch (CoralTemp), este último redistribuido por PacIOOS. Acceso en la nube: repositorio Icechunk de la comunidad *ocean-icechunks* en Source Cooperative. Los datos de sitios y el método provienen del trabajo de Romero-Torres et al. (2020) y de su repositorio abierto. Plantilla de la Subdirección para el Conocimiento del Riesgo de la UNGRD.
 ---
 
+:::{iframe} plancton.html
+:class: banner-plancton
+:title: Banner animado: plancton a la deriva
+:width: 100%
+:::
+
 ## Stack
 
 ```text

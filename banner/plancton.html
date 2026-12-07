@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plancton — banner animado</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: linear-gradient(180deg, #0b3c5d 0%, #072a45 55%, #041a2e 100%);
+    cursor: crosshair;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<script>
+/* Banner de plancton: implementación propia en JavaScript simple (Apache-2.0, como el código del repo).
+   Partículas que derivan, oscilan y brillan; el puntero las atrae y las hace brillar más.
+   Movimiento basado en tiempo (igual a 60 o 120 Hz); pausa fuera de vista; quieto con "reducir movimiento". */
+(() => {
+  const cfg = {
+    densidad: 1 / 5200,      // partículas por px² de área
+    radioPuntero: 120,       // px
+    fuerza: 0.9,             // atracción hacia el puntero
+    friccion: 0.985,
+    colores: ['#7fe3d4', '#a6f0ff', '#5cc8e6', '#d7fff4', '#9be7b0']
+  };
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, parts = [], nieve = [];
+  const puntero = { x: -1e4, y: -1e4, activo: false };
+
+  const azar = (a, b) => a + Math.random() * (b - a);
+
+  function crear() {
+    const n = Math.round(W * H * cfg.densidad);
+    parts = Array.from({ length: n }, () => {
+      const tipo = Math.random();
+      return {
+        x: azar(0, W), y: azar(0, H),
+        vx: azar(-0.15, 0.15), vy: azar(-0.25, -0.05),   // el plancton tiende a subir lentamente
+        r: tipo < 0.75 ? azar(0.8, 2.2) : azar(2.2, 4),  // pocos más grandes
+        forma: tipo < 0.85 ? 'punto' : (tipo < 0.95 ? 'anillo' : 'cadena'),
+        ang: azar(0, Math.PI * 2), giro: azar(-0.01, 0.01),
+        fase: azar(0, Math.PI * 2), frec: azar(0.4, 1.2),
+        color: cfg.colores[Math.floor(Math.random() * cfg.colores.length)],
+        brillo: 0
+      };
+    });
+    // "nieve marina": partículas tenues que caen
+    nieve = Array.from({ length: Math.round(n * 0.4) }, () => ({
+      x: azar(0, W), y: azar(0, H), r: azar(0.4, 1.1), vy: azar(0.05, 0.2), a: azar(0.15, 0.35)
+    }));
+  }
+
+  function ajustar() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    crear();
+    dibujar(0, 0);
+  }
+
+  function paso(dt, t) {
+    const R = cfg.radioPuntero;
+    for (const p of parts) {
+      // oscilación suave (como si nadara)
+      p.vx += Math.sin(t * p.frec + p.fase) * 0.004 * dt;
+      p.vy += Math.cos(t * p.frec * 0.7 + p.fase) * 0.002 * dt;
+      // atracción al puntero
+      const dx = puntero.x - p.x, dy = puntero.y - p.y, d = Math.hypot(dx, dy);
+      let objetivo = 0;
+      if (puntero.activo && d < R && d > 1) {
+        const f = (1 - d / R) * cfg.fuerza * 0.02 * dt;
+        p.vx += dx / d * f; p.vy += dy / d * f;
+        objetivo = 1 - d / R;
+      }
+      p.brillo += (objetivo - p.brillo) * Math.min(1, 0.08 * dt);
+      // fricción y deriva mínima hacia arriba
+      const fr = Math.pow(cfg.friccion, dt);
+      p.vx *= fr; p.vy = p.vy * fr - 0.0015 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.giro * dt;
+      // envolver bordes
+      const m = 10;
+      if (p.x < -m) p.x = W + m; else if (p.x > W + m) p.x = -m;
+      if (p.y < -m) p.y = H + m; else if (p.y > H + m) p.y = -m;
+    }
+    for (const s of nieve) {
+      s.y += s.vy * dt; s.x += Math.sin(t * 0.3 + s.y * 0.02) * 0.05 * dt;
+      if (s.y > H + 2) { s.y = -2; s.x = azar(0, W); }
+    }
+  }
+
+  function dibujar(t) {
+    ctx.clearRect(0, 0, W, H);
+    // rayos de luz desde la superficie
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(180,240,255,0.10)'); g.addColorStop(1, 'rgba(180,240,255,0)');
+    ctx.fillStyle = g;
+    for (let i = 0; i < 4; i++) {
+      const x0 = ((i + 0.5) / 4) * W + Math.sin(t * 0.15 + i) * 40;
+      ctx.beginPath();
+      ctx.moveTo(x0 - 20, 0); ctx.lineTo(x0 + 20, 0);
+      ctx.lineTo(x0 + 90, H); ctx.lineTo(x0 - 30, H); ctx.closePath(); ctx.fill();
+    }
+    for (const s of nieve) {
+      ctx.globalAlpha = s.a; ctx.fillStyle = '#dfefff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const p of parts) {
+      const pulso = 0.55 + 0.25 * Math.sin(t * p.frec * 2 + p.fase);
+      ctx.globalAlpha = Math.min(1, pulso + p.brillo * 0.6);
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 6 + p.brillo * 18;
+      ctx.fillStyle = p.color; ctx.strokeStyle = p.color; ctx.lineWidth = 1;
+      const r = p.r * (1 + p.brillo * 0.5);
+      if (p.forma === 'punto') {
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+      } else if (p.forma === 'anillo') {          // diatomea céntrica
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.5, 0, Math.PI * 2); ctx.fill();
+      } else {                                     // cadena de células
+        const c = Math.cos(p.ang), s = Math.sin(p.ang);
+        for (let k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.arc(p.x + c * k * r * 1.8, p.y + s * k * r * 1.8, r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  }
+
+  let ultimo = 0, corriendo = false, visible = true, idRaf = 0;
+  function bucle(ms) {
+    const t = ms / 1000;
+    const dt = ultimo ? Math.min((ms - ultimo) / (1000 / 60), 3) : 1; // dt en "cuadros de 60 Hz"
+    ultimo = ms;
+    paso(dt, t); dibujar(t);
+    idRaf = requestAnimationFrame(bucle);
+  }
+  function actualizar() {
+    const debe = visible && !document.hidden && !reduce.matches;
+    if (debe && !corriendo) { corriendo = true; ultimo = 0; idRaf = requestAnimationFrame(bucle); }
+    if (!debe && corriendo) { corriendo = false; cancelAnimationFrame(idRaf); }
+  }
+
+  addEventListener('pointermove', e => { puntero.x = e.clientX; puntero.y = e.clientY; puntero.activo = true; });
+  addEventListener('pointerleave', () => { puntero.activo = false; });
+  document.addEventListener('mouseleave', () => { puntero.activo = false; });
+  document.addEventListener('visibilitychange', actualizar);
+  reduce.addEventListener('change', actualizar);
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; actualizar(); }).observe(canvas);
+  new ResizeObserver(ajustar).observe(canvas);
+
+  ajustar(); actualizar();
+})();
+</script>
+</body>
+</html>
