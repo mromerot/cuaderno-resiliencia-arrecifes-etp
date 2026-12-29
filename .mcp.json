@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "arrecifes-etp": {
+      "command": "uv",
+      "args": ["run", "--script", "agente/servidor_mcp.py"]
+    }
+  }
+}

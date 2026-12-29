@@ -29,6 +29,7 @@ Está construido sobre la plantilla CRC000 de los Cuadernos Reproducibles de Con
 | `data/maxDHW_1982_2026.csv` | Resultado: DHW y SST máximos anuales por sitio (`parcial` marca el último año) |
 | `images/` | Figuras generadas (`fig3a_dhw_1982_2026.png/.svg`, `validacion_dhw.png`, `comparacion_coraltemp.png`, `pto_anomalia_fotograma.png`) y la película `pto_anomalia_sst_semanal.mp4` (8 MB) |
 | `environment.yml` | Entorno con versiones exactas (Python 3.12) |
+| `agente/`, `.mcp.json`, `.claude/agents/arrecifes-etp.md` | Agente conversacional del cuaderno (servidor MCP); ver [`agente/README.md`](agente/README.md) |
 | `_templates/`, `fonts/`, `scripts/`, `myst.yml` | Plantilla Typst del PDF y utilidades de maquetación (heredadas de CRC000) |
 
 ## Reproducir

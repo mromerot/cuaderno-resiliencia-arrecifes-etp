@@ -14,3 +14,7 @@ env/
 .env
 .env.*
 !.env.example
+
+# Salidas del agente (se regeneran)
+agente/salidas/
+__pycache__/

@@ -15,6 +15,8 @@ dependencies:
     - numpy==2.5.5
     - matplotlib==3.11.2
     - imageio-ffmpeg==0.8.1
+    - h5netcdf==1.9.0   # respaldo: NetCDF oficiales de NOAA
+    - h5py==3.16.0
     - certifi
     - ipykernel
     - jupyterlab==4.6.6

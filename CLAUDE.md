@@ -20,6 +20,10 @@ La especificación completa (valores, prompts, procedimiento de maquetación y t
 - Para reducir huecos y ubicar mejor figuras y tablas, usa el agente `maquetacion-pdf` (`.claude/agents/maquetacion-pdf.md`) o el procedimiento de la sección 6 de `DISENO_PDF.md`; mide con `scripts/medir_huecos.py`, `scripts/distancia_citas.py` y `scripts/figuras_juntas.py` (regla: nunca dos figuras seguidas sin un párrafo en medio); `scripts/buscar_maquetacion.py` automatiza la búsqueda en cuadernos `.ipynb`.
 - `style.typ`, `template.typ` y `template.yml` son comunes a toda la serie: los cambios de diseño se hacen primero en CRC001 y se replican; un cuaderno concreto solo reordena su propio texto y figuras.
 
+## Agente del cuaderno
+
+`agente/` expone el cuaderno como servidor MCP (`agente/README.md`). `nucleo.py` toma las funciones por nombre desde `notebooks/01_dhw_oisst_arco.py`: si renombras o cambias una, ejecuta `uv run --script agente/probar_agente.py local`. No copies fórmulas al servidor.
+
 ## Reglas
 
 - No hagas commit, push ni release sin que el usuario lo pida: cada push a `main` despliega Pages y cada release crea un registro permanente en Zenodo.

@@ -45,7 +45,7 @@
 # Instalación mínima solo en Google Colab (en local usa environment.yml)
 import sys
 if "google.colab" in sys.modules:
-    # %pip install -q "icechunk>=2.2.2,<3" "zarr>=3.1" "xarray>=2025.7" dask pandas matplotlib imageio-ffmpeg
+    # %pip install -q "icechunk>=2.2.2,<3" "zarr>=3.1" "xarray>=2025.7" dask pandas matplotlib imageio-ffmpeg h5netcdf h5py certifi
 
 # %%
 import os, time, warnings
@@ -66,6 +66,7 @@ DATOS = RAIZ / "data"; DATOS.mkdir(exist_ok=True)
 IMAGENES = RAIZ / "images"; IMAGENES.mkdir(exist_ok=True)
 
 URL_ICECHUNK = "https://data.source.coop/ocean-icechunks/noaa-oisst/oisst.icechunk"
+URL_NETCDF = "https://noaa-cdr-sea-surface-temp-optimum-interpolation-pds.s3.amazonaws.com/data/v2.1/avhrr"   # respaldo
 BASE_REPO_ARTICULO = "https://raw.githubusercontent.com/anampc/ETP_reef_resilience/V1.4"
 CLIM_INI, CLIM_FIN = 1985, 2012          # climatología del artículo
 UMBRAL_HOTSPOT, VENTANA_DIAS = 1.0, 84   # °C y 12 semanas
@@ -89,6 +90,8 @@ sitios.head(3)
 # ### Apertura del repositorio en la nube (ARCO)
 #
 # `xr.open_zarr` solo lee los metadatos; los datos se traen por *chunks* (un día global por *chunk*) cuando se piden.
+#
+# El repositorio no contiene la SST diaria: apunta a los NetCDF oficiales de NOAA y comprueba que no hayan cambiado desde que se indexaron. Si NOAA vuelve a publicar un archivo (ocurrió con unos 1 500 en diciembre de 2026), Icechunk lo rechaza con el error *checksum has changed*. En ese caso `leer_netcdf_noaa` lee ese día del archivo oficial, en memoria y sin guardarlo.
 
 # %%
 def abrir_oisst_diario(grupo="daily"):
@@ -98,6 +101,25 @@ def abrir_oisst_diario(grupo="daily"):
     )
     store = repo.reopen(authorize_virtual_chunk_access=credenciales).readonly_session("main").store
     return xr.open_zarr(store, group=grupo, consolidated=False, chunks={})
+
+def archivo_reemplazado(error):
+    """¿Icechunk rechazó el dato porque NOAA volvió a publicar el NetCDF después de indexarlo?"""
+    return "checksum" in str(error)
+
+def leer_netcdf_noaa(fecha, intentos=6):
+    """Mapa global de SST (°C) de un día, leído del NetCDF oficial de NOAA (~1,6 MB) sin guardarlo."""
+    import io, ssl, urllib.request, certifi
+    url = f"{URL_NETCDF}/{fecha:%Y%m}/oisst-avhrr-v02r01.{fecha:%Y%m%d}.nc"
+    for k in range(intentos):
+        try:
+            with urllib.request.urlopen(url, timeout=30, context=ssl.create_default_context(cafile=certifi.where())) as r:
+                contenido = r.read()
+            break
+        except Exception:                           # error transitorio de red
+            if k == intentos - 1: raise
+            time.sleep(2 * (k + 1))
+    with xr.open_dataset(io.BytesIO(contenido), engine="h5netcdf") as d:
+        return d.sst.squeeze(drop=True).load()
 
 oisst = abrir_oisst_diario()
 print("Cobertura diaria:", str(oisst.time.values[0])[:10], "→", str(oisst.time.values[-1])[:10],
@@ -110,9 +132,23 @@ print("Tamaño lógico del cubo (no descargado):", round(oisst.sst.nbytes / 1e9)
 # Se pide al repositorio solo el píxel de cada sitio, por bloques anuales. El resultado se guarda en `data/sst_diaria_sitios.csv.gz` (unos pocos MB) como caché: en ejecuciones posteriores solo se piden los días nuevos y se vuelven a pedir los marcados como *preliminares* (NOAA los reemplaza por la versión final después de unas dos semanas).
 
 # %%
+from concurrent.futures import ThreadPoolExecutor
+
 ARCHIVO_CACHE = DATOS / "sst_diaria_sitios.csv.gz"
 lat_s = xr.DataArray(sitios.lat.values, dims="sitio")
 lon_s = xr.DataArray(sitios.lon.values, dims="sitio")
+
+def extraer_dia(fecha, intentos=6):
+    """SST (°C) de los sitios en un día: Icechunk y, si NOAA reemplazó el archivo, el NetCDF oficial."""
+    for k in range(intentos):
+        try:
+            return (oisst.sst.isel(zlev=0).sel(time=fecha.normalize() + pd.Timedelta(hours=12))
+                    .sel(lat=lat_s, lon=lon_s, method="nearest").compute(scheduler="sync").values)
+        except Exception as e:
+            if archivo_reemplazado(e):
+                return leer_netcdf_noaa(fecha).sel(lat=lat_s, lon=lon_s, method="nearest").values
+            if k == intentos - 1: raise
+            time.sleep(5 * (k + 1))
 
 def extraer_bloque(ini, fin, intentos=6):
     """SST diaria (°C) de los sitios entre dos fechas, píxel más cercano.
@@ -125,6 +161,11 @@ def extraer_bloque(ini, fin, intentos=6):
             valores = b.compute(scheduler="threads", num_workers=8).values
             break
         except Exception as e:                      # error transitorio de red
+            if archivo_reemplazado(e):              # reintentar no sirve: se lee día por día
+                print("  NOAA reemplazó archivos de este bloque; se leen del NetCDF oficial", flush=True)
+                with ThreadPoolExecutor(8) as ex:
+                    valores = np.stack(list(ex.map(extraer_dia, pd.DatetimeIndex(b.time.values))))
+                break
             if k == intentos - 1: raise
             print(f"  reintento {k+1} ({type(e).__name__})", flush=True); time.sleep(5 * (k + 1))
     df = pd.DataFrame(valores, index=pd.DatetimeIndex(b.time.values).normalize(),
@@ -506,7 +547,10 @@ sst_region = oisst.sst.squeeze("zlev").sel(lat=LAT_PTO, lon=LON_PTO)
 def pedir_dia(f, intentos=6):
     for k in range(intentos):
         try: return sst_region.sel(time=f + pd.Timedelta(hours=12)).compute(scheduler="threads").values
-        except Exception as e: err = e; time.sleep(5 * (k + 1))
+        except Exception as e:
+            if archivo_reemplazado(e):
+                return leer_netcdf_noaa(f).sel(lat=LAT_PTO, lon=LON_PTO).values
+            err = e; time.sleep(5 * (k + 1))
     raise err
 
 with ThreadPoolExecutor(8) as ex:
@@ -579,6 +623,6 @@ if RUTA_MP4.exists():
 # - **Resolución.** Un píxel de 0,25° (~28 km) no representa la variación local de arrecifes costeros ni la nubosidad o el afloramiento a escala fina.
 # - **Umbrales.** Las líneas de 4 y 8 °C-semanas se definieron en sistemas estacionales y no son universales en el PTO (como advierte el artículo).
 # - **Datos recientes.** Los últimos 14 días de la serie son preliminares y el último año está incompleto; el DHW máximo de 2026 puede subir.
-# - **Fuente intermedia.** El repositorio Icechunk es un índice mantenido por la comunidad (`ocean-icechunks`); los valores provienen de los NetCDF oficiales de NOAA.
+# - **Fuente intermedia.** El repositorio Icechunk es un índice mantenido por la comunidad (`ocean-icechunks`); los valores provienen de los NetCDF oficiales de NOAA, que el cuaderno lee directamente cuando el índice queda desactualizado.
 # - **Brecha con CoralTemp.** Desde 2015 el DHW calculado con OISST es sistemáticamente menor que el de CoralTemp (sección anterior); sus causas no se han aislado y la Figura 3a debe leerse como una estimación conservadora.
 # - **Sin datos de coral.** Este cuaderno actualiza el estrés térmico; no extiende la cobertura coralina (que termina en 2014 en el artículo).
