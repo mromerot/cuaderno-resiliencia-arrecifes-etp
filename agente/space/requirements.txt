@@ -1,0 +1,11 @@
+mcp
+icechunk==2.3.1
+xarray==2026.9.0
+zarr==3.4.2
+dask==2026.8.0
+pandas
+numpy
+matplotlib==3.11.2
+h5netcdf==1.9.0
+h5py==3.16.0
+certifi

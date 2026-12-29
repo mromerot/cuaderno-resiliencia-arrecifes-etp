@@ -138,18 +138,6 @@ ARCHIVO_CACHE = DATOS / "sst_diaria_sitios.csv.gz"
 lat_s = xr.DataArray(sitios.lat.values, dims="sitio")
 lon_s = xr.DataArray(sitios.lon.values, dims="sitio")
 
-def extraer_dia(fecha, intentos=6):
-    """SST (°C) de los sitios en un día: Icechunk y, si NOAA reemplazó el archivo, el NetCDF oficial."""
-    for k in range(intentos):
-        try:
-            return (oisst.sst.isel(zlev=0).sel(time=fecha.normalize() + pd.Timedelta(hours=12))
-                    .sel(lat=lat_s, lon=lon_s, method="nearest").compute(scheduler="sync").values)
-        except Exception as e:
-            if archivo_reemplazado(e):
-                return leer_netcdf_noaa(fecha).sel(lat=lat_s, lon=lon_s, method="nearest").values
-            if k == intentos - 1: raise
-            time.sleep(5 * (k + 1))
-
 def extraer_bloque(ini, fin, intentos=6):
     """SST diaria (°C) de los sitios entre dos fechas, píxel más cercano.
     Reintenta si la conexión con el almacenamiento en la nube se cae."""
@@ -161,10 +149,16 @@ def extraer_bloque(ini, fin, intentos=6):
             valores = b.compute(scheduler="threads", num_workers=8).values
             break
         except Exception as e:                      # error transitorio de red
-            if archivo_reemplazado(e):              # reintentar no sirve: se lee día por día
-                print("  NOAA reemplazó archivos de este bloque; se leen del NetCDF oficial", flush=True)
+            if archivo_reemplazado(e):              # reintentar no sirve: se busca el mes afectado
+                meses = pd.period_range(ini, fin, freq="M")
+                if len(meses) > 1:
+                    return pd.concat([extraer_bloque(max(ini, m.start_time), min(fin, m.end_time).normalize())
+                                      for m in meses])
+                print(f"  {meses[0]}: NOAA reemplazó archivos; se lee el NetCDF oficial", flush=True)
                 with ThreadPoolExecutor(8) as ex:
-                    valores = np.stack(list(ex.map(extraer_dia, pd.DatetimeIndex(b.time.values))))
+                    valores = np.stack(list(ex.map(
+                        lambda f: leer_netcdf_noaa(f).sel(lat=lat_s, lon=lon_s, method="nearest").values,
+                        pd.DatetimeIndex(b.time.values))))
                 break
             if k == intentos - 1: raise
             print(f"  reintento {k+1} ({type(e).__name__})", flush=True); time.sleep(5 * (k + 1))
