@@ -241,6 +241,79 @@ En la película (por ejemplo, en la semana del 8 de octubre de 2023), la franja 
 - **Contraste solo en cinco sitios.** La comparación con CoralTemp usa los píxeles de 5 km más cercanos a los cinco sitios de la Figura 3a; no se hizo para los otros 29 sitios.
 - **Fuente intermedia del contraste.** CoralTemp se lee del servidor ERDDAP de PacIOOS, que redistribuye el producto de NOAA; no es el servidor oficial de NOAA.
 
+# Agente del cuaderno
+
+Este cuaderno también funciona como un agente: un asistente de inteligencia artificial al que se le pregunta en lenguaje natural y que responde ejecutando el código del cuaderno, no de memoria. Sigue el esquema de Paper2Agent [@miao2026], que convierte una publicación en herramientas que un modelo de lenguaje puede usar.
+
+## Cómo funciona
+
+El agente tiene dos partes. La primera es un servidor que ofrece los cálculos del cuaderno como herramientas mediante MCP (*Model Context Protocol*), un estándar para conectar programas con asistentes de IA. La segunda es un conjunto de instrucciones que fija qué puede responder y con qué advertencias. Ante la pregunta «¿en qué años superó Gorgona los 8 °C-semanas?», el proceso es este:
+
+1. El modelo de lenguaje interpreta la pregunta y elige una herramienta.
+2. La herramienta calcula el resultado con las funciones y los datos del cuaderno.
+3. El modelo explica el resultado y añade las advertencias que correspondan; por ejemplo, que 2026 está incompleto.
+
+El servidor toma las funciones directamente del cuaderno, sin copiarlas, de modo que ambos usan siempre el mismo método.
+
+```{list-table} Herramientas del agente
+:header-rows: 1
+:name: tab-agente
+
+* - Herramienta
+  - Qué hace
+  - Datos
+* - `listar_sitios`
+  - Muestra los 34 arrecifes y sus coordenadas
+  - Repositorio
+* - `dhw_maximo_anual`
+  - Da el DHW máximo de cada año en un arrecife
+  - Repositorio
+* - `episodios_estres`
+  - Cuenta las veces que se superó un umbral
+  - Repositorio
+* - `validar_reproduccion`
+  - Compara el cálculo con los valores publicados en 2020
+  - Repositorio
+* - `comparar_coraltemp`
+  - Contrasta OISST con CoralTemp en los cinco sitios
+  - Repositorio
+* - `dibujar_figura_3a`
+  - Genera la Figura 3a hasta 2014 o hasta 2026
+  - Repositorio
+* - `dhw_en_punto`
+  - Aplica el método a cualquier punto del océano
+  - Nube
+* - `dhw_de_serie_propia`
+  - Calcula el DHW de una serie de temperatura del usuario
+  - Archivo CSV local
+```
+
+## Cómo se usa
+
+Se necesitan [Claude Code](https://claude.com/claude-code), con una cuenta activa, y [uv](https://docs.astral.sh/uv/), que instala las dependencias la primera vez.
+
+```bash
+git clone https://github.com/mromerot/cuaderno-resiliencia-arrecifes-etp
+cd cuaderno-resiliencia-arrecifes-etp
+claude --agent arrecifes-etp
+```
+
+La primera vez, Claude Code pide permiso para usar el servidor `arrecifes-etp`. Después se pregunta con palabras propias:
+
+- «¿Se reproduce la Figura 3a del artículo de 2020?»
+- «Compara isla Uva y Gorgona desde 2015».
+- «Aplica el método a 5,5° N, 87° O entre junio y diciembre de 2023».
+- «Calcula el DHW de mi sensor con el archivo sensor.csv».
+
+Las consultas con datos del repositorio tardan segundos; las de un punto nuevo leen la nube y pueden tardar varios minutos. Las figuras y tablas que genera quedan en `agente/salidas/`. Otros asistentes compatibles con MCP pueden usar el mismo servidor con `uv run --script agente/servidor_mcp.py`; la guía completa está en [`agente/README.md`](https://github.com/mromerot/cuaderno-resiliencia-arrecifes-etp/blob/main/agente/README.md).
+
+## Qué no hace
+
+- **No informa sobre daño a los corales.** Calcula exposición al calor, no blanqueamiento ni mortalidad observados.
+- **No pronostica ni atribuye causas.** Sus instrucciones le piden rechazar esas preguntas.
+- **No consulta los datos más recientes**, salvo en `dhw_en_punto`. Las demás herramientas usan los datos guardados en el repositorio.
+- **Puede equivocarse al interpretar.** Las herramientas se probaron contra los valores del artículo, pero la conversación con el modelo de lenguaje no se ha evaluado. Conviene comprobar que la respuesta cite una herramienta y revisar las cifras importantes en el cuaderno.
+
 # Uso de inteligencia artificial
 
 El código del cuaderno, las pruebas y el borrador de este texto se elaboraron con ayuda de un asistente de IA (Claude, de Anthropic) a partir del método del artículo original. Las cifras provienen de la ejecución del cuaderno; la verificación humana de cifras y referencias está pendiente.

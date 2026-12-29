@@ -461,6 +461,7 @@ ax[1].plot(m.index, m.maxDHW_oisst, color="#213362", lw=1.6, label="OISST v2.1 (
 ax[1].plot(m.index[-1], m.maxDHW_coraltemp.iloc[-1], "o", mfc="white", mec="#d95f02")
 ax[1].plot(m.index[-1], m.maxDHW_oisst.iloc[-1], "o", mfc="white", mec="#213362")
 ax[1].set(xlabel="Año", ylabel="DHW máximo anual, promedio de 5 sitios (°C-sem.)", title="b. Promedio de los cinco sitios")
+ax[1].set_xticks(range(1985, m.index[-1] + 1, 5))   # una división cada 5 años
 ax[1].legend(frameon=False, fontsize=8)
 for a in ax:
     for sp in ("top", "right"): a.spines[sp].set_visible(False)
