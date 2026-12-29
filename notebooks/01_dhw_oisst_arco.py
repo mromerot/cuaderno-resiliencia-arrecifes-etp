@@ -91,7 +91,7 @@ sitios.head(3)
 #
 # `xr.open_zarr` solo lee los metadatos; los datos se traen por *chunks* (un día global por *chunk*) cuando se piden.
 #
-# El repositorio no contiene la SST diaria: apunta a los NetCDF oficiales de NOAA y comprueba que no hayan cambiado desde que se indexaron. Si NOAA vuelve a publicar un archivo (ocurrió con unos 1 500 en diciembre de 2026), Icechunk lo rechaza con el error *checksum has changed*. En ese caso `leer_netcdf_noaa` lee ese día del archivo oficial, en memoria y sin guardarlo.
+# El repositorio no contiene la SST diaria: apunta a los NetCDF oficiales de NOAA y comprueba que no hayan cambiado desde que se indexaron. Si NOAA vuelve a publicar un archivo (ocurrió con unos 1 500 en diciembre de 2026), Icechunk lo rechaza con el error *checksum has changed*. En ese caso, o si el repositorio deja de responder, `leer_netcdf_noaa` lee ese día del archivo oficial, en memoria y sin guardarlo.
 
 # %%
 def abrir_oisst_diario(grupo="daily"):
@@ -140,7 +140,7 @@ lon_s = xr.DataArray(sitios.lon.values, dims="sitio")
 
 def extraer_bloque(ini, fin, intentos=6):
     """SST diaria (°C) de los sitios entre dos fechas, píxel más cercano.
-    Reintenta si la conexión con el almacenamiento en la nube se cae."""
+    Reintenta si la conexión con el almacenamiento en la nube se cae; si no vuelve, lee los NetCDF oficiales."""
     fin = fin + pd.Timedelta(hours=23, minutes=59)   # los datos están a las 12:00 UTC de cada día
     b = oisst.sst.isel(zlev=0).sel(time=slice(ini, fin))
     b = b.sel(lat=lat_s, lon=lon_s, method="nearest")
@@ -149,18 +149,18 @@ def extraer_bloque(ini, fin, intentos=6):
             valores = b.compute(scheduler="threads", num_workers=8).values
             break
         except Exception as e:                      # error transitorio de red
-            if archivo_reemplazado(e):              # reintentar no sirve: se busca el mes afectado
+            if archivo_reemplazado(e) or k == intentos - 1:   # reintentar no sirve: se busca el mes afectado
                 meses = pd.period_range(ini, fin, freq="M")
                 if len(meses) > 1:
-                    return pd.concat([extraer_bloque(max(ini, m.start_time), min(fin, m.end_time).normalize())
+                    return pd.concat([extraer_bloque(max(ini, m.start_time), min(fin, m.end_time).normalize(), intentos=3)
                                       for m in meses])
-                print(f"  {meses[0]}: NOAA reemplazó archivos; se lee el NetCDF oficial", flush=True)
+                motivo = "NOAA reemplazó archivos" if archivo_reemplazado(e) else "el repositorio en la nube no responde"
+                print(f"  {meses[0]}: {motivo}; se lee el NetCDF oficial", flush=True)
                 with ThreadPoolExecutor(8) as ex:
                     valores = np.stack(list(ex.map(
                         lambda f: leer_netcdf_noaa(f).sel(lat=lat_s, lon=lon_s, method="nearest").values,
                         pd.DatetimeIndex(b.time.values))))
                 break
-            if k == intentos - 1: raise
             print(f"  reintento {k+1} ({type(e).__name__})", flush=True); time.sleep(5 * (k + 1))
     df = pd.DataFrame(valores, index=pd.DatetimeIndex(b.time.values).normalize(),
                       columns=sitios.Site.values)
@@ -538,14 +538,13 @@ fechas_peli = pd.DatetimeIndex(list(pd.date_range("2015-01-01", "2016-12-31", fr
                                list(pd.date_range("2023-01-01", sst.index.max(), freq="7D")))
 sst_region = oisst.sst.squeeze("zlev").sel(lat=LAT_PTO, lon=LON_PTO)
 
-def pedir_dia(f, intentos=6):
+def pedir_dia(f, intentos=4):
     for k in range(intentos):
         try: return sst_region.sel(time=f + pd.Timedelta(hours=12)).compute(scheduler="threads").values
         except Exception as e:
-            if archivo_reemplazado(e):
-                return leer_netcdf_noaa(f).sel(lat=LAT_PTO, lon=LON_PTO).values
-            err = e; time.sleep(5 * (k + 1))
-    raise err
+            if archivo_reemplazado(e): break
+            time.sleep(5 * (k + 1))
+    return leer_netcdf_noaa(f).sel(lat=LAT_PTO, lon=LON_PTO).values   # respaldo: archivo oficial
 
 with ThreadPoolExecutor(8) as ex:
     anom_peli = np.stack([s - clim_del_dia(f) for s, f in zip(ex.map(pedir_dia, fechas_peli), fechas_peli)])

@@ -123,8 +123,8 @@ def sst_diaria_nube(lat, lon360, ini, fin):
     """SST diaria de un píxel por bloques mensuales. Devuelve (sst, preliminar, días leídos del NetCDF).
 
     El repositorio Icechunk apunta a los NetCDF de NOAA y rechaza los que NOAA volvió a publicar
-    después de indexarlos (pasó con ~1 500 archivos el 2026-12-15). Esos meses se leen directamente
-    del archivo oficial."""
+    después de indexarlos (pasó con ~1 500 archivos el 2026-12-15). Esos meses, y los que fallen tras
+    varios reintentos, se leen directamente del archivo oficial."""
     cubo = _cubo("daily")
     partes, prel, directos = [], [], 0
     for mes in pd.period_range(ini, fin, freq="M"):
@@ -134,9 +134,7 @@ def sst_diaria_nube(lat, lon360, ini, fin):
         dias = pd.DatetimeIndex(p.time.values).normalize()
         try:
             v = _leer(cubo.sst.isel(zlev=0).sel(time=corte).sel(lat=lat, lon=lon360, method="nearest")).values
-        except Exception as e:
-            if not nb["archivo_reemplazado"](e):
-                raise
+        except Exception:   # archivo reemplazado por NOAA, o el repositorio no responde
             with ThreadPoolExecutor(8) as ex:
                 v = np.array(list(ex.map(lambda d: float(nb["leer_netcdf_noaa"](d).sel(lat=lat, lon=lon360, method="nearest")), dias)))
             directos += len(dias)
